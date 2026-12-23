@@ -1,122 +1,109 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+import { useEffect, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
+import { addFeedback, getFeedback } from './api';
+import type { Feedback, FeedbackForm } from './types';
+
+export default function App() {
+
+  const [items, setItems] = useState<Feedback[]>([]);
+  const [form, setForm] = useState<FeedbackForm>({
+    name: '',
+    message: ''
+  });
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getFeedback()
+      .then(setItems)
+      .catch(() => setError('Could not load feedback. Is the backend running?'));
+  }, []);
+
+  const handleChange = (
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
+    if (form.name.trim() === '' || form.message.trim() === '') {
+      setError('Please enter your name and a message.');
+      return;
+    }
+
+    try {
+      const saved = await addFeedback({
+        name: form.name.trim(),
+        message: form.message.trim()
+      });
+
+      setItems((prev) => [saved, ...prev]);
+      setForm({ name: '', message: '' });
+      setError(null);
+
+    } catch {
+      setError('Could not save your feedback. Please try again.');
+    }
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
+    <main className="page">
+      <h1>Patient Feedback Box</h1>
+
+      <p className="muted">
+        Tell us about your visit to Kelaniya Care Hospital.
+      </p>
+
+      <form className="card" onSubmit={handleSubmit}>
+        <label htmlFor="name">Your name</label>
+
+        <input
+          id="name"
+          name="name"
+          value={form.name}
+          onChange={handleChange}
+        />
+
+        <label htmlFor="message">Your feedback</label>
+
+        <textarea
+          id="message"
+          name="message"
+          rows={3}
+          value={form.message}
+          onChange={handleChange}
+        />
+
+        {error && (
+          <p id="error" className="error">
+            {error}
           </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+        )}
+
+        <button id="submit" type="submit">
+          Submit feedback
         </button>
-      </section>
+      </form>
 
-      <div className="ticks"></div>
+      <h2>Recent feedback</h2>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      <ul id="feedback-list" className="list">
+        {items.map((f) => (
+          <li key={f.id} className="card feedback-item">
+            <strong>{f.name}</strong>
+            <span>{f.message}</span>
+          </li>
+        ))}
+      </ul>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      {items.length === 0 && (
+        <p className="muted">
+          No feedback yet. Be the first.
+        </p>
+      )}
+    </main>
+  );
 }
-
-export default App
